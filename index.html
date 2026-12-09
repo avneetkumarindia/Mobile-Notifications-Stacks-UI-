@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Notification Stack & Provider Email Viewer — Google Hyderabad</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        outlook: ['"Segoe UI"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'phone': '0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.1)',
+                        'notif': '0 8px 24px -4px rgba(0, 0, 0, 0.16), 0 2px 6px -1px rgba(0, 0, 0, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body id="app-body" class="bg-zinc-950 text-zinc-100 min-h-screen w-full overflow-x-hidden flex flex-col lg:flex-row items-center lg:items-start justify-center antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Floating Full Screen ESC Exit Bar (Visible in Full Screen Mode) -->
+    <div id="fullscreen-exit-bar" class="fixed top-3 right-3 sm:top-4 sm:right-4 z-50 flex items-center gap-2 transition-all duration-300">
+        <!-- Quick Device Switcher Pill inside Full Screen (visible on sm+ screens) -->
+        <div class="hidden sm:flex items-center gap-1 bg-zinc-950/80 hover:bg-zinc-950/95 backdrop-blur-md border border-white/15 rounded-full p-1 shadow-lg">
+            <button type="button" onclick="setDeviceMode('mobile')" id="fs-dev-mobile" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/20 text-white transition cursor-pointer">Mobile</button>
+            <button type="button" onclick="setDeviceMode('tablet')" id="fs-dev-tablet" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer">Tablet</button>
+            <button type="button" onclick="setDeviceMode('desktop')" id="fs-dev-desktop" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer">Desktop</button>
+        </div>
+
+        <!-- Prominent ESC / Exit Full Screen Button -->
+        <button 
+            type="button"
+            onclick="exitFullScreen()" 
+            id="esc-exit-btn"
+            title="Exit Full Screen (or press Escape)"
+            class="min-h-[40px] px-3.5 py-1.5 rounded-full bg-zinc-950/85 hover:bg-zinc-900 active:scale-95 text-white border border-white/20 backdrop-blur-md shadow-xl flex items-center gap-2 text-xs font-semibold transition cursor-pointer"
+        >
+            <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white/15 text-zinc-100 rounded border border-white/20">ESC</kbd>
+            <span>Exit Full Screen</span>
+        </button>
+    </div>
+
+    <!-- Studio Controls Sidebar (Hidden on open while in Full Screen Mode; revealed on ESC) -->
+    <aside id="studio-sidebar" class="hidden w-full max-w-[440px] md:max-w-[680px] lg:w-80 xl:w-[340px] shrink-0 lg:sticky lg:top-8 bg-zinc-900/90 border border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-md flex-col gap-4 sm:gap-5 order-2 lg:order-1">
+        <div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-semibold uppercase tracking-wider flex items-center gap-1">
+                    <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">l</span><span class="text-[#EA4335]">e</span>
+                    <span class="text-zinc-300 ml-0.5">Hyderabad</span>
+                </span>
+                <span id="edit-badge" class="text-[11px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-medium">Click card to open</span>
+            </div>
+            <h1 class="text-base sm:text-lg font-bold text-white mt-1.5">Avneet Kumar • Offer UI</h1>
+            <p class="text-xs text-zinc-400 mt-1 leading-relaxed">Click any notification card to launch its native Outlook, Gmail, or ICICI Bank viewer, or tap text directly to edit.</p>
+        </div>
+
+        <!-- Enter Full Screen Button -->
+        <button type="button" onclick="enterFullScreen(true)" class="w-full min-h-[44px] py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white text-xs font-semibold rounded-2xl shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+            </svg>
+            <span>Enter Full Screen Mode</span>
+        </button>
+
+        <!-- Device Frame Preview Switcher (Mobile, Tablet, Desktop) -->
+        <div class="space-y-2">
+            <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-zinc-300">Device Frame Preview</label>
+                <span id="device-dimension-label" class="text-[11px] text-zinc-400 font-mono">390px • Mobile</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                <button type="button" onclick="setDeviceMode('mobile')" id="dev-mobile" class="min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold bg-zinc-800 text-white shadow transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+                    <span>Mobile</span>
+                </button>
+                <button type="button" onclick="setDeviceMode('tablet')" id="dev-tablet" class="min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 17h2"/></svg>
+                    <span>Tablet</span>
+                </button>
+                <button type="button" onclick="setDeviceMode('desktop')" id="dev-desktop" class="min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                    <span>Desktop</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Wallpaper Selector -->
+        <div class="space-y-2">
+            <label class="text-xs font-medium text-zinc-300 block">Screen Wallpaper</label>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="setWallpaper('google_hyd')" id="wp-google_hyd" class="wp-btn min-h-[44px] ring-2 ring-blue-500 bg-gradient-to-br from-[#1a3a5c] via-[#1d5e54] to-[#2e4057] rounded-xl text-[11px] font-medium text-white shadow-inner transition hover:opacity-90 cursor-pointer">
+                    Google Hyderabad
+                </button>
+                <button type="button" onclick="setWallpaper('office')" id="wp-office" class="wp-btn min-h-[44px] bg-gradient-to-br from-teal-800 via-emerald-900 to-stone-800 rounded-xl text-[11px] font-medium text-white shadow-inner transition hover:opacity-90 cursor-pointer">
+                    Modern Office
+                </button>
+                <button type="button" onclick="setWallpaper('midnight')" id="wp-midnight" class="wp-btn min-h-[44px] bg-gradient-to-br from-slate-900 via-zinc-800 to-neutral-950 rounded-xl text-[11px] font-medium text-white shadow-inner transition hover:opacity-90 cursor-pointer">
+                    Dark Tech
+                </button>
+                <button type="button" onclick="setWallpaper('minimal')" id="wp-minimal" class="wp-btn min-h-[44px] bg-gradient-to-br from-slate-300 via-blue-200 to-emerald-200 rounded-xl text-[11px] font-semibold text-zinc-900 shadow-inner transition hover:opacity-90 cursor-pointer">
+                    Minimal Light
+                </button>
+            </div>
+        </div>
+
+        <!-- Card Theme Toggle -->
+        <div class="space-y-2">
+            <label class="text-xs font-medium text-zinc-300 block">Notification Card Style</label>
+            <div class="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                <button type="button" onclick="setCardTheme('light')" id="theme-light" class="min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-zinc-800 text-white shadow transition cursor-pointer">
+                    Frosted Light
+                </button>
+                <button type="button" onclick="setCardTheme('dark')" id="theme-dark" class="min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer">
+                    Frosted Dark
+                </button>
+            </div>
+        </div>
+
+        <!-- Joining Letter 5th Card Toggle + Add Card -->
+        <div class="space-y-2.5 pt-1">
+            <button type="button" onclick="toggleJoiningCard()" id="toggle-joining-btn" class="w-full min-h-[44px] py-2.5 px-4 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Include 5th Joining Letter Card</span>
+            </button>
+
+            <button type="button" onclick="addNotificationCard()" class="w-full min-h-[44px] py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-xs font-semibold rounded-2xl shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>Add Notification Box</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="resetNotifications()" class="min-h-[44px] py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-2xl transition cursor-pointer">
+                    Reset Default
+                </button>
+                <button type="button" onclick="copyStandaloneHTML()" class="min-h-[44px] py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-2xl transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                    <span>Copy HTML</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Toast feedback banner -->
+        <div id="toast-msg" class="hidden text-center text-xs font-medium py-2.5 px-3 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all">
+            Copied standalone HTML!
+        </div>
+    </aside>
+
+    <!-- Responsive Device Stage (Full-Viewport on open, or Framed Preview when Studio Controls are visible) -->
+    <main id="device-stage" class="order-1 lg:order-2 flex-1 w-full min-h-screen flex flex-col items-center justify-center min-w-0 transition-all duration-300">
+        <!-- Outer Hardware Bezel -->
+        <div id="device-bezel" class="relative w-full min-h-screen bg-black rounded-none p-0 shadow-none border-0 transition-all duration-300 flex flex-col">
+            
+            <!-- Side Hardware Buttons (Shown in Studio Framed Mobile/Tablet Mode) -->
+            <div id="side-btn-1" class="hidden absolute -left-[4px] top-28 w-[3px] h-10 bg-zinc-700 rounded-l-md transition-opacity"></div>
+            <div id="side-btn-2" class="hidden absolute -left-[4px] top-44 w-[3px] h-14 bg-zinc-700 rounded-l-md transition-opacity"></div>
+            <div id="side-btn-3" class="hidden absolute -right-[4px] top-36 w-[3px] h-16 bg-zinc-700 rounded-r-md transition-opacity"></div>
+
+            <!-- Inner Device Screen -->
+            <div id="phone-screen" class="relative w-full flex-1 min-h-screen rounded-none overflow-y-auto flex flex-col justify-between bg-gradient-to-b from-[#17324d] via-[#1f5956] to-[#3c5954] transition-all duration-500">
+                
+                <!-- Subtle Google Hyderabad HITEC City Glass Campus Lighting & Multi-Color Accent Overlay -->
+                <div id="ambient-overlay" class="pointer-events-none absolute inset-0 overflow-hidden">
+                    <!-- Architectural Glass Facade Light Beams -->
+                    <div class="absolute -top-6 -left-10 w-[130%] h-4 bg-white/35 blur-md rotate-[14deg]"></div>
+                    <div class="absolute top-12 right-0 w-48 h-72 bg-[#4285F4]/25 blur-3xl rounded-full"></div>
+                    <div class="absolute top-48 left-2 w-44 h-44 bg-[#34A853]/20 blur-3xl rounded-full"></div>
+                    <div class="absolute bottom-28 right-4 w-52 h-52 bg-[#FBBC05]/15 blur-3xl rounded-full"></div>
+                    <div class="absolute bottom-16 left-6 w-48 h-48 bg-[#EA4335]/15 blur-3xl rounded-full"></div>
+                    <!-- Google Multi-Color Top Micro Accent Bar -->
+                    <div class="absolute top-0 inset-x-0 h-[3px] flex opacity-85">
+                        <div class="flex-1 bg-[#4285F4]"></div>
+                        <div class="flex-1 bg-[#EA4335]"></div>
+                        <div class="flex-1 bg-[#FBBC05]"></div>
+                        <div class="flex-1 bg-[#34A853]"></div>
+                    </div>
+                    <!-- Top & bottom vignette for status/nav readability -->
+                    <div class="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent"></div>
+                    <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/85 via-black/40 to-transparent"></div>
+                </div>
+
+                <!-- 1. Top System Status Bar (Adapts across Mobile, Tablet, and Desktop) -->
+                <header id="device-status-bar" class="relative z-10 pt-3.5 px-4 sm:px-6 flex items-center justify-between text-white text-[12px] sm:text-[13px] font-semibold tracking-tight select-none">
+                    <!-- Left: Clock + Optional Desktop System Label -->
+                    <div class="flex items-center gap-2.5">
+                        <span id="status-time" contenteditable="true" class="outline-none focus:bg-white/20 rounded px-1">10:52</span>
+                        <span id="desktop-os-badge" class="hidden items-center gap-1.5 text-[11px] font-medium text-white/85 bg-white/10 px-2 py-0.5 rounded-md">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            ChromeOS • Google Workspace
+                        </span>
+                    </div>
+
+                    <!-- Center Punch-hole / Webcam Dot -->
+                    <div id="camera-cutout" class="w-3.5 h-3.5 bg-black rounded-full border border-zinc-800/80 shadow-inner transition-all"></div>
+
+                    <!-- Right Status Icons (Wi-Fi/4G, Signal, Battery 84) -->
+                    <div id="status-right-icons" class="flex items-center gap-1.5 sm:gap-2 transition-all pr-36 sm:pr-56">
+                        <!-- Wi-Fi Icon (visible in Tablet & Desktop modes) -->
+                        <svg id="wifi-icon" class="hidden w-3.5 h-3.5 fill-current opacity-95" viewBox="0 0 24 24">
+                            <path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3l1.4 1.4C9.4 16.4 10.6 16 12 16s2.6.4 3.5 1.1l1.4-1.4C15.6 14.6 13.9 14 12 14s-3.6.6-4.9 1.7zm-2.8-2.8l1.4 1.4C7.3 13 9.5 12 12 12s4.7 1 6.3 2.3l1.4-1.4C17.7 11.1 15 10 12 10s-5.7 1.1-7.7 2.9zM1.5 10.1l1.4 1.4C5.3 9.3 8.5 8 12 8s6.7 1.3 9.1 3.5l1.4-1.4C19.7 7.5 16 6 12 6S4.3 7.5 1.5 10.1z"/>
+                        </svg>
+                        <!-- 4G + Arrows (visible in Mobile mode) -->
+                        <div id="cellular-badge" class="flex flex-col items-center leading-none text-[8px] font-bold">
+                            <span>4G</span>
+                            <span class="text-[7px] tracking-tighter opacity-90">↑↓</span>
+                        </div>
+                        <!-- Signal Bars -->
+                        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16">
+                            <rect x="1" y="11" width="2.2" height="4" rx="0.6"/>
+                            <rect x="4.8" y="8.5" width="2.2" height="6.5" rx="0.6"/>
+                            <rect x="8.6" y="5.5" width="2.2" height="9.5" rx="0.6"/>
+                            <rect x="12.4" y="2.5" width="2.2" height="12.5" rx="0.6"/>
+                        </svg>
+                        <!-- Battery Pill (84) -->
+                        <div class="bg-white text-zinc-950 text-[10px] font-extrabold px-1.5 py-[1px] rounded-[5px] leading-tight">
+                            84
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Campus Location Pill + Large Lockscreen Clock on Tablet/Desktop -->
+                <div class="relative z-10 px-4 pt-3 flex flex-col items-center gap-1.5">
+                    <div id="large-lockscreen-header" class="hidden flex-col items-center text-center mb-1 select-none">
+                        <div contenteditable="true" class="text-4xl sm:text-5xl font-bold tracking-tight text-white/95 outline-none">10:52</div>
+                        <div contenteditable="true" class="text-xs font-medium text-white/75 mt-0.5 outline-none">Saturday, December 5 • Hyderabad, India</div>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/25 backdrop-blur-md border border-white/15 text-[10.5px] font-medium text-white/90">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#34A853]"></span>
+                        <span id="campus-pill-text" contenteditable="true" class="outline-none">Google Hyderabad • HITEC City Campus</span>
+                    </div>
+                </div>
+
+                <!-- 2. Stacked / Grid Notification Cards Container -->
+                <section id="notification-stack" class="relative z-10 px-3.5 sm:px-6 my-auto py-3 flex flex-col gap-2.5 w-full max-w-[430px] mx-auto transition-all">
+                    <!-- Cards are injected dynamically via JS -->
+                </section>
+
+                <!-- 3. Bottom Lockscreen / System Navigation Bar -->
+                <footer class="relative z-10 pb-3 pt-4 px-4 sm:px-8 flex flex-col items-center gap-3 select-none">
+                    <!-- Subtle Hint Pill -->
+                    <div class="w-full max-w-[440px] bg-white/15 backdrop-blur-md border border-white/15 rounded-full py-2 px-4 text-[12px] text-white/85 flex items-center justify-between gap-2">
+                        <span id="unread-counter">4 unread notifications</span>
+                        <span class="text-[11px] text-white/75 font-medium">Tap card to open • Tap text to edit</span>
+                    </div>
+
+                    <!-- Mobile Android 3-Button Navigation Bar (Recents, Home, Back) -->
+                    <div id="mobile-nav-bar" class="w-full max-w-[360px] flex items-center justify-around pt-1 text-white/85">
+                        <button type="button" onclick="shuffleNotice()" title="Highlight Notifications" class="p-2.5 hover:bg-white/10 rounded-full transition cursor-pointer">
+                            <svg class="w-4 h-4 stroke-current" fill="none" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" d="M6 5v14M12 5v14M18 5v14"/>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="resetNotifications()" title="Reset Cards" class="p-2.5 hover:bg-white/10 rounded-full transition cursor-pointer">
+                            <svg class="w-4 h-4 stroke-current" fill="none" stroke-width="2" viewBox="0 0 24 24">
+                                <rect x="5" y="5" width="14" height="14" rx="4"/>
+                            </svg>
+                        </button>
+                        <button type="button" onclick="addNotificationCard()" title="Add Notification" class="p-2.5 hover:bg-white/10 rounded-full transition cursor-pointer">
+                            <svg class="w-4 h-4 stroke-current" fill="none" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Tablet & Desktop Quick Dock Bar -->
+                    <div id="desktop-dock-bar" class="hidden items-center gap-3 px-4 py-1.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 text-white/90">
+                        <button type="button" onclick="shuffleNotice()" title="Pulse Notification Cards" class="p-2 hover:bg-white/15 rounded-xl transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                        </button>
+                        <button type="button" onclick="addNotificationCard()" title="Add Notification Card" class="p-2 hover:bg-white/15 rounded-xl transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        </button>
+                        <button type="button" onclick="resetNotifications()" title="Reset Default Notifications" class="p-2 hover:bg-white/15 rounded-xl transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        </button>
+                    </div>
+                </footer>
+
+                <!-- 4. IN-APP PROVIDER-SPECIFIC EMAIL & MESSAGE VIEWER OVERLAY (Rendered inside Device Screen) -->
+                <div id="email-viewer-overlay" class="hidden absolute inset-0 z-30 flex flex-col bg-white text-zinc-900 transition-all duration-300 opacity-0 translate-y-3 overflow-hidden">
+                    <!-- Dynamic provider-specific reading view injected via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Subtle Desktop Monitor Stand (Shown only in Studio Framed Desktop Preview on sm+ screens) -->
+        <div id="desktop-stand" class="hidden flex-col items-center">
+            <div class="w-24 h-7 bg-gradient-to-b from-zinc-800 to-zinc-700 border-x border-zinc-700"></div>
+            <div class="w-48 h-2.5 bg-zinc-700 rounded-full shadow-lg"></div>
+        </div>
+    </main>
+
+    <script>
+        // Personalized notification boxes with rich provider-specific email/SMS details
+        const DEFAULT_NOTIFICATIONS = [
+            {
+                id: 1,
+                type: 'outlook',
+                appName: 'Outlook',
+                time: 'now',
+                title: 'HR – Resignation Accepted',
+                body: 'Hi Avneet Kumar,\nYour resignation has been accepted.\nThank you for your contributions to the team.',
+                emailDetails: {
+                    folder: 'Inbox',
+                    senderName: 'Human Resources — People Operations',
+                    senderInitials: 'HR',
+                    senderEmail: 'hr-peopleops@enterprise-corp.com',
+                    recipientName: 'Avneet Kumar',
+                    recipientEmail: 'avneet.kumar@enterprise-corp.com',
+                    ccEmail: 'engineering-leadership@enterprise-corp.com',
+                    fullDate: 'Sat, Dec 5, 2026 at 10:52 AM',
+                    importance: 'High Importance',
+                    subject: 'HR – Resignation Accepted | Official Confirmation (Ref: EMP-88412)',
+                    fullBody: `Dear Avneet Kumar,\n\nWe are writing to formally confirm that your resignation from the position of Senior Software Engineer has been accepted by Human Resources and your reporting leadership.\n\nThank you sincerely for your exceptional technical leadership, mentorship, and impactful contributions to the core platform team over the years. Your work has left a lasting positive mark across our engineering organization.\n\nYour formal relieving documentation and full-and-final settlement schedule are being processed on priority. Please coordinate with your manager regarding knowledge-transfer handoff notes.\n\nWe wish you tremendous success in your next chapter!\n\nWarm regards,\nPeople Operations & HR Partner Team\nEnterprise Technology Services Pvt. Ltd.`,
+                    attachments: [
+                        {
+                            name: 'Resignation_Acceptance_Avneet_Kumar.pdf',
+                            size: '248 KB',
+                            type: 'PDF Document',
+                            previewTitle: 'Official Resignation Acceptance Letter',
+                            previewContent: 'Employee Name: Avneet Kumar (ID: EMP-88412)\nStatus: Resignation Formally Accepted\nApproving Authority: VP Engineering & HR People Partner\nRemarks: Eligible for full severance & accelerated release.'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 2,
+                type: 'outlook',
+                appName: 'Outlook',
+                time: '2m ago',
+                title: 'HR – Notice Period Update',
+                body: 'Your notice period is reduced to only 15 days.\nYour last working day will be 19-Dec-2026.',
+                emailDetails: {
+                    folder: 'Inbox',
+                    senderName: 'HR Exit & Transition Desk',
+                    senderInitials: 'HE',
+                    senderEmail: 'exit-transitions@enterprise-corp.com',
+                    recipientName: 'Avneet Kumar',
+                    recipientEmail: 'avneet.kumar@enterprise-corp.com',
+                    ccEmail: 'payroll-india@enterprise-corp.com',
+                    fullDate: 'Sat, Dec 5, 2026 at 10:50 AM',
+                    importance: 'High Importance',
+                    subject: 'HR – Notice Period Update: Accelerated Release Approved (LWD: 19-Dec-2026)',
+                    fullBody: `Hi Avneet Kumar,\n\nFollowing executive review and approval from your Business Unit Head, we are pleased to inform you that your standard notice period waiver request has been approved.\n\nKey Transition Details:\n• Approved Notice Period: Reduced to 15 calendar days\n• Confirmed Last Working Day (LWD): Saturday, 19-Dec-2026\n• Notice Buyout / Waiver: 100% Waived by Management\n• IT Asset Return Window: 18-Dec-2026 (2:00 PM – 5:00 PM)\n\nYour Experience Letter, Relieving Certificate, and Final Settlement statement will be issued on 19-Dec-2026 upon completion of the exit checklist.\n\nBest regards,\nHR Exit & Transition Desk\nPeople & Culture Operations`,
+                    attachments: [
+                        {
+                            name: 'Approved_Early_Release_19Dec2026.pdf',
+                            size: '192 KB',
+                            type: 'PDF Document',
+                            previewTitle: 'Notice Period Reduction Addendum',
+                            previewContent: 'Employee: Avneet Kumar\nOriginal Notice Period: 60 Days\nRevised Notice Period: 15 Days (Approved)\nConfirmed Last Working Day: 19-Dec-2026'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 3,
+                type: 'icici',
+                appName: 'ICICI Bank',
+                time: '5m ago',
+                title: '',
+                body: 'A/c XX1234 credited with INR 86,00,000.00 on 04-Dec-2026. (Farewell Bonus + Team Contribution)\n- ICICI Bank',
+                smsDetails: {
+                    senderId: 'VM-ICICIB',
+                    senderDisplay: 'ICICI Bank Alerts',
+                    verifiedBadge: 'Verified Business • DLT Registered',
+                    accountMasked: 'Savings A/c XX1234',
+                    amountFormatted: 'INR 86,00,000.00',
+                    transactionType: 'NEFT / RTGS Credit',
+                    txnDate: '04-Dec-2026, 06:42 PM IST',
+                    utrReference: 'ICICN26338941208',
+                    remarks: 'Farewell Bonus + Team Contribution',
+                    availableBalance: 'INR 94,18,450.75',
+                    historyMessages: [
+                        {
+                            time: 'Yesterday, 6:42 PM',
+                            text: 'Dear Customer, A/c XX1234 is credited with INR 86,00,000.00 on 04-Dec-2026 via RTGS UTR ICICN26338941208 (Farewell Bonus + Team Contribution). Avl Bal: INR 94,18,450.75. - ICICI Bank'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 4,
+                type: 'gmail',
+                appName: 'Gmail',
+                time: '9m ago',
+                title: 'Google Recruiting – Offer & Joining Letter',
+                body: 'Congratulations Avneet Kumar! Welcome to Google Hyderabad (HITEC City). Your official Offer Letter and Joining Letter are attached—please review and accept to confirm your onboarding.',
+                emailDetails: {
+                    labels: ['Inbox', 'Important', 'Google Careers'],
+                    senderName: 'Google Recruiting',
+                    senderInitials: 'G',
+                    senderEmail: 'google-recruiting-india@google.com',
+                    recipientName: 'Avneet Kumar',
+                    recipientEmail: 'avneet.kumar@gmail.com',
+                    fullDate: 'Sat, Dec 5, 2026, 10:43 AM (9 minutes ago)',
+                    subject: 'Google Recruiting – Official Offer & Joining Letter | Senior Software Engineer (L5), Hyderabad',
+                    fullBody: `Congratulations Avneet Kumar!\n\nOn behalf of Google India and our Engineering leadership team, we are thrilled to extend a formal offer of employment for the role of Senior Software Engineer (L5) based at our Google Hyderabad — HITEC City Campus (Building 13, Kondapur).\n\nThroughout our interviews, your systems design depth, engineering rigor, and collaborative spirit stood out to every panelist. We cannot wait for you to join us and build products used by billions around the world.\n\nOffer & Onboarding Highlights:\n• Role & Level: Senior Software Engineer (L5) — Cloud & Core Infrastructure\n• Campus Location: Google Hyderabad, HITEC City / Kondapur Campus\n• Target Start Date: Monday, 21-Dec-2026\n• Relocation & Sign-On Package: Included (see Section 3 of Offer Letter)\n\nPlease review your attached Offer Letter and Joining Letter below and click "Accept Offer" to trigger your corporate badge and Pixel/MacBook provisioning.\n\nWelcome to Google!\n\nWarmly,\nAnanya Sharma & Google India Staffing Team\nGoogle Hyderabad • HITEC City`,
+                    attachments: [
+                        {
+                            name: 'Avneet_Kumar_Offer_Letter_Google_Hyd.pdf',
+                            size: '412 KB',
+                            type: 'PDF',
+                            accent: 'red',
+                            previewTitle: 'Google India Pvt. Ltd. — Official Offer of Employment',
+                            previewContent: 'Candidate: Avneet Kumar\nPosition: Senior Software Engineer (L5)\nLocation: Google Hyderabad (HITEC City Campus)\nJoining Date: 21-Dec-2026\nStatus: Ready for Digital Signature'
+                        },
+                        {
+                            name: 'Joining_Letter_HITEC_City.pdf',
+                            size: '318 KB',
+                            type: 'PDF',
+                            accent: 'blue',
+                            previewTitle: 'Google Hyderabad — Day-1 Joining & Campus Credential Letter',
+                            previewContent: 'Reporting Campus: Building 13, HITEC City, Hyderabad 500084\nOrientation Time: 09:30 AM IST on 21-Dec-2026\nNoogler Welcome Host: Assigned upon acceptance'
+                        }
+                    ]
+                }
+            }
+        ];
+
+        const JOINING_LETTER_CARD = {
+            id: 5,
+            type: 'google',
+            appName: 'Google Onboarding',
+            time: '12m ago',
+            title: 'Joining Letter Confirmed – Google Hyderabad',
+            body: 'Hi Avneet Kumar, your Joining Letter for Building 13, Kondapur / HITEC City Campus is verified. Day-1 orientation starts 21-Dec-2026.',
+            emailDetails: {
+                labels: ['Inbox', 'Noogler Onboarding'],
+                senderName: 'Google People Operations (Noogler Desk)',
+                senderInitials: 'G',
+                senderEmail: 'noogler-onboarding-hyd@google.com',
+                recipientName: 'Avneet Kumar',
+                recipientEmail: 'avneet.kumar@gmail.com',
+                fullDate: 'Sat, Dec 5, 2026, 10:40 AM (12 minutes ago)',
+                subject: 'Joining Letter Confirmed – Google Hyderabad (Building 13, HITEC City Campus)',
+                fullBody: `Hi Avneet Kumar,\n\nWelcome aboard! Your signed Joining Letter and background verification for Google Hyderabad (Building 13, Kondapur / HITEC City Campus) are 100% verified and confirmed.\n\nYour Day-1 Noogler Orientation Checklist:\n• Orientation Date: Monday, 21-Dec-2026 at 09:30 AM IST\n• Reporting Desk: Building 13 Main Atrium, Google Hyderabad\n• Equipment Ready: MacBook Pro 16" (M4 Max) & Google Pixel 10 Pro\n• Temp Badge Code: HYD-NG-2026-841\n\nSee you at the Hyderabad campus!\n\nCheers,\nGoogle People Operations — India Onboarding Team`,
+                attachments: [
+                    {
+                        name: 'Verified_Joining_Pass_HYD_Bldg13.pdf',
+                        size: '276 KB',
+                        type: 'PDF',
+                        accent: 'green',
+                        previewTitle: 'Google Hyderabad Campus Entry & Joining Pass',
+                        previewContent: 'Noogler: Avneet Kumar\nCampus: Building 13, HITEC City, Hyderabad\nBadge Code: HYD-NG-2026-841\nStart Date: 21-Dec-2026'
+                    }
+                ]
+            }
+        };
+
+        let notifications = JSON.parse(JSON.stringify(DEFAULT_NOTIFICATIONS));
+        let cardTheme = 'light'; // 'light' | 'dark'
+        let deviceMode = 'mobile'; // 'mobile' | 'tablet' | 'desktop'
+        let isFullScreen = true; // Opens in Full Screen Mode by default
+        let currentWallpaperMode = 'google_hyd';
+        let activeViewerItemId = null;
+        let activeAttachmentPreview = null;
+        let showRecipientPopover = false;
+        let replyDraftText = '';
+        let replySentConfirmation = false;
+
+        // Crisp inline SVGs for Outlook, ICICI Bank, Gmail, and Google
+        function getAppIconSVG(type, sizeClass = 'w-7 h-7') {
+            if (type === 'outlook') {
+                return `
+                <svg class="${sizeClass} shrink-0" viewBox="0 0 32 32" fill="none">
+                    <rect x="9" y="5" width="18" height="22" rx="2.5" fill="#28A8EA"/>
+                    <path d="M9 12L18 18L27 12V24.5C27 25.8807 25.8807 27 24.5 27H11.5C10.1193 27 9 25.8807 9 24.5V12Z" fill="#0078D4"/>
+                    <path d="M9 14L27 25.5V24.5C27 25.8807 25.8807 27 24.5 27H11.5C10.1193 27 9 25.8807 9 24.5V14Z" fill="#50D9FF" fill-opacity="0.45"/>
+                    <rect x="4" y="9.5" width="13" height="13" rx="2" fill="#0364B8"/>
+                    <circle cx="10.5" cy="16" r="3.4" stroke="white" stroke-width="1.8"/>
+                </svg>`;
+            }
+            if (type === 'icici') {
+                return `
+                <svg class="${sizeClass} shrink-0" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="13" fill="#F37E20" fill-opacity="0.12"/>
+                    <path d="M18.8 7.2C14.2 8.2 10.2 12.6 9.8 18.2C9.5 22.1 11.8 24.8 14.9 24.8C18.3 24.8 21.8 21.4 22.4 16.5C22.8 13.3 21.4 10.6 19.2 10.6C17.4 10.6 15.8 12.3 15.5 14.7C15.2 17.1 16.5 18.7 18.1 18.5C16.8 20.5 14.7 21.6 13.3 20.9C11.9 20.2 11.6 17.8 12.4 15.1C13.4 11.7 16.1 8.8 18.8 7.2Z" fill="#B02A30"/>
+                    <circle cx="19.6" cy="8.4" r="1.7" fill="#F37E20"/>
+                </svg>`;
+            }
+            if (type === 'google') {
+                return `
+                <svg class="${sizeClass} shrink-0" viewBox="0 0 32 32" fill="none">
+                    <path d="M26.5 16.25C26.5 15.45 26.43 14.68 26.3 13.95H16V18.3H21.9C21.64 19.68 20.85 20.85 19.66 21.64V24.46H23.27C25.38 22.52 26.5 19.65 26.5 16.25Z" fill="#4285F4"/>
+                    <path d="M16 27C18.97 27 21.46 26.01 23.27 24.46L19.66 21.64C18.68 22.3 17.44 22.7 16 22.7C13.18 22.7 10.79 20.8 9.93 18.23H6.2V21.13C8 24.71 11.71 27 16 27Z" fill="#34A853"/>
+                    <path d="M9.93 18.23C9.71 17.57 9.58 16.87 9.58 16.15C9.58 15.43 9.71 14.73 9.93 14.07V11.17H6.2C5.44 12.68 5 14.37 5 16.15C5 17.93 5.44 19.62 6.2 21.13L9.93 18.23Z" fill="#FBBC05"/>
+                    <path d="M16 9.6C17.62 9.6 19.07 10.16 20.21 11.25L23.35 8.11C21.45 6.34 18.97 5.3 16 5.3C11.71 5.3 8 7.59 6.2 11.17L9.93 14.07C10.79 11.5 13.18 9.6 16 9.6Z" fill="#EA4335"/>
+                </svg>`;
+            }
+            // Gmail
+            return `
+            <svg class="${sizeClass} shrink-0" viewBox="0 0 32 32" fill="none">
+                <path d="M6.5 11.5V23.5C6.5 24.3284 7.17157 25 8 25H10.5V15.2L6.5 11.5Z" fill="#4285F4"/>
+                <path d="M25.5 11.5V23.5C25.5 24.3284 24.8284 25 24 25H21.5V15.2L25.5 11.5Z" fill="#34A853"/>
+                <path d="M21.5 15.2L25.5 11.5V9.5C25.5 8.1 23.9 7.3 22.8 8.15L16 13.3L9.2 8.15C8.1 7.3 6.5 8.1 6.5 9.5V11.5L10.5 15.2L16 19.35L21.5 15.2Z" fill="#EA4335"/>
+                <path d="M6.5 9.5V11.5L10.5 15.2V10.15L9.2 9.15C8.1 8.3 6.5 9.1 6.5 9.5Z" fill="#C5221F"/>
+                <path d="M25.5 9.5V11.5L21.5 15.2V10.15L22.8 9.15C23.9 8.3 25.5 9.1 25.5 9.5Z" fill="#FBBC04"/>
+            </svg>`;
+        }
+
+        function getCurrentWallpaperClasses() {
+            if (currentWallpaperMode === 'office') return 'from-[#294346] via-[#5e7c7b] to-[#8f927e]';
+            if (currentWallpaperMode === 'midnight') return 'from-zinc-950 via-slate-900 to-zinc-900';
+            if (currentWallpaperMode === 'minimal') return 'from-slate-200 via-blue-100 to-emerald-100';
+            return 'from-[#17324d] via-[#1f5956] to-[#3c5954]';
+        }
+
+        // Switch between Mobile (390px), Tablet (768px), and Desktop (1024px) device frames
+        function setDeviceMode(mode) {
+            deviceMode = mode;
+            const bezel = document.getElementById('device-bezel');
+            const screen = document.getElementById('phone-screen');
+            const stack = document.getElementById('notification-stack');
+            const dimLabel = document.getElementById('device-dimension-label');
+            const camera = document.getElementById('camera-cutout');
+            const wifiIcon = document.getElementById('wifi-icon');
+            const cellBadge = document.getElementById('cellular-badge');
+            const desktopBadge = document.getElementById('desktop-os-badge');
+            const lockHeader = document.getElementById('large-lockscreen-header');
+            const mobileNav = document.getElementById('mobile-nav-bar');
+            const desktopDock = document.getElementById('desktop-dock-bar');
+            const stand = document.getElementById('desktop-stand');
+            const statusRight = document.getElementById('status-right-icons');
+            const sideBtns = [
+                document.getElementById('side-btn-1'),
+                document.getElementById('side-btn-2'),
+                document.getElementById('side-btn-3')
+            ];
+
+            ['mobile', 'tablet', 'desktop'].forEach(m => {
+                const btn = document.getElementById(`dev-${m}`);
+                if (btn) {
+                    btn.className = m === mode
+                        ? 'min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold bg-zinc-800 text-white shadow transition flex items-center justify-center gap-1.5 cursor-pointer'
+                        : 'min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5 cursor-pointer';
+                }
+                const fsBtn = document.getElementById(`fs-dev-${m}`);
+                if (fsBtn) {
+                    fsBtn.className = m === mode
+                        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/20 text-white transition cursor-pointer'
+                        : 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer';
+                }
+            });
+
+            if (isFullScreen) {
+                statusRight.classList.add('pr-36', 'sm:pr-56');
+            } else {
+                statusRight.classList.remove('pr-36', 'sm:pr-56');
+            }
+
+            if (mode === 'mobile') {
+                dimLabel.textContent = '390px • Mobile';
+                if (isFullScreen) {
+                    bezel.className = 'relative w-full min-h-screen bg-black rounded-none p-0 shadow-none border-0 transition-all duration-300 flex flex-col';
+                    screen.className = 'relative w-full flex-1 min-h-screen rounded-none overflow-y-auto flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-3.5 sm:px-6 my-auto py-3 flex flex-col gap-2.5 w-full max-w-[430px] mx-auto transition-all';
+                    sideBtns.forEach(b => b.className = 'hidden');
+                } else {
+                    bezel.className = 'relative w-full max-w-[390px] bg-black rounded-[36px] sm:rounded-[48px] p-2 sm:p-[11px] shadow-phone border-[2px] border-zinc-800 transition-all duration-300';
+                    screen.className = 'relative w-full min-h-[680px] sm:min-h-[780px] rounded-[28px] sm:rounded-[38px] overflow-hidden flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-3 sm:px-4 my-auto py-3 flex flex-col gap-2.5 w-full mx-auto transition-all';
+                    sideBtns.forEach(b => b.classList.remove('hidden'));
+                }
+                camera.className = 'w-3.5 h-3.5 bg-black rounded-full border border-zinc-800/80 shadow-inner transition-all';
+                wifiIcon.classList.add('hidden');
+                cellBadge.classList.remove('hidden');
+                desktopBadge.classList.add('hidden');
+                desktopBadge.classList.remove('inline-flex');
+                lockHeader.classList.add('hidden');
+                lockHeader.classList.remove('flex');
+                mobileNav.classList.remove('hidden');
+                desktopDock.classList.add('hidden');
+                desktopDock.classList.remove('flex');
+                stand.className = 'hidden flex-col items-center';
+            } else if (mode === 'tablet') {
+                dimLabel.textContent = '768px • Tablet';
+                if (isFullScreen) {
+                    bezel.className = 'relative w-full min-h-screen bg-black rounded-none p-0 shadow-none border-0 transition-all duration-300 flex flex-col';
+                    screen.className = 'relative w-full flex-1 min-h-screen rounded-none overflow-y-auto flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-4 sm:px-8 my-auto py-3 grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full max-w-[768px] mx-auto transition-all';
+                    sideBtns.forEach(b => b.className = 'hidden');
+                } else {
+                    bezel.className = 'relative w-full max-w-[768px] bg-black rounded-[28px] sm:rounded-[36px] p-2.5 sm:p-3.5 shadow-phone border-[2px] border-zinc-800 transition-all duration-300';
+                    screen.className = 'relative w-full min-h-[640px] sm:min-h-[720px] rounded-[20px] sm:rounded-[26px] overflow-hidden flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-4 sm:px-6 my-auto py-3 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full mx-auto transition-all';
+                    sideBtns.forEach(b => b.classList.remove('hidden'));
+                }
+                camera.className = 'w-2.5 h-2.5 bg-zinc-900 rounded-full border border-zinc-700 transition-all';
+                wifiIcon.classList.remove('hidden');
+                cellBadge.classList.add('hidden');
+                desktopBadge.classList.add('hidden');
+                desktopBadge.classList.remove('inline-flex');
+                lockHeader.classList.remove('hidden');
+                lockHeader.classList.add('flex');
+                mobileNav.classList.add('hidden');
+                desktopDock.classList.remove('hidden');
+                desktopDock.classList.add('flex');
+                stand.className = 'hidden flex-col items-center';
+            } else {
+                dimLabel.textContent = '1024px • Desktop';
+                if (isFullScreen) {
+                    bezel.className = 'relative w-full min-h-screen bg-black rounded-none p-0 shadow-none border-0 transition-all duration-300 flex flex-col';
+                    screen.className = 'relative w-full flex-1 min-h-screen rounded-none overflow-y-auto flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-4 sm:px-8 my-auto py-3 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-[960px] w-full mx-auto transition-all';
+                    stand.className = 'hidden flex-col items-center';
+                } else {
+                    bezel.className = 'relative w-full max-w-[1024px] bg-zinc-900 rounded-[20px] sm:rounded-[24px] p-2 sm:p-3 shadow-phone border-[2px] border-zinc-700/80 transition-all duration-300';
+                    screen.className = 'relative w-full min-h-[580px] sm:min-h-[620px] rounded-[14px] sm:rounded-[16px] overflow-hidden flex flex-col justify-between bg-gradient-to-b ' + getCurrentWallpaperClasses() + ' transition-all duration-500';
+                    stack.className = 'relative z-10 px-4 sm:px-8 my-auto py-3 grid grid-cols-1 md:grid-cols-2 gap-3.5 max-w-[920px] w-full mx-auto transition-all';
+                    stand.className = 'hidden sm:flex flex-col items-center';
+                }
+                camera.className = 'w-2 h-2 bg-zinc-800 rounded-full border border-zinc-600 transition-all';
+                wifiIcon.classList.remove('hidden');
+                cellBadge.classList.add('hidden');
+                desktopBadge.classList.remove('hidden');
+                desktopBadge.classList.add('inline-flex');
+                lockHeader.classList.remove('hidden');
+                lockHeader.classList.add('flex');
+                mobileNav.classList.add('hidden');
+                desktopDock.classList.remove('hidden');
+                desktopDock.classList.add('flex');
+                sideBtns.forEach(b => b.classList.add('hidden'));
+            }
+
+            if (activeViewerItemId !== null) {
+                renderEmailViewer();
+            }
+        }
+
+        // Enter Full Screen Presentation Mode
+        function enterFullScreen(requestNative = false) {
+            isFullScreen = true;
+            const body = document.getElementById('app-body');
+            const sidebar = document.getElementById('studio-sidebar');
+            const exitBar = document.getElementById('fullscreen-exit-bar');
+
+            body.classList.remove('p-3', 'sm:p-6', 'lg:p-8', 'gap-6', 'lg:gap-8', 'xl:gap-10');
+            sidebar.classList.add('hidden');
+            sidebar.classList.remove('flex');
+            exitBar.classList.remove('hidden');
+            exitBar.classList.add('flex');
+
+            setDeviceMode(deviceMode);
+
+            if (requestNative && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+        }
+
+        // Exit Full Screen Mode and reveal Studio Controls
+        function exitFullScreen() {
+            if (!isFullScreen && !document.fullscreenElement) return;
+            isFullScreen = false;
+
+            const body = document.getElementById('app-body');
+            const sidebar = document.getElementById('studio-sidebar');
+            const exitBar = document.getElementById('fullscreen-exit-bar');
+
+            body.classList.add('p-3', 'sm:p-6', 'lg:p-8', 'gap-6', 'lg:gap-8', 'xl:gap-10');
+            sidebar.classList.remove('hidden');
+            sidebar.classList.add('flex');
+            exitBar.classList.add('hidden');
+            exitBar.classList.remove('flex');
+
+            setDeviceMode(deviceMode);
+
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        // Listen for physical Escape key (close email viewer first -> blur editable -> exit full screen)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (activeAttachmentPreview !== null) {
+                    activeAttachmentPreview = null;
+                    renderEmailViewer();
+                    return;
+                }
+                if (activeViewerItemId !== null) {
+                    closeEmailViewer();
+                    return;
+                }
+                const active = document.activeElement;
+                if (active && active.isContentEditable) {
+                    active.blur();
+                    return;
+                }
+                if (isFullScreen) {
+                    exitFullScreen();
+                }
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isFullScreen) {
+                exitFullScreen();
+            }
+        });
+
+        // Handle notification card click without interfering with inline contenteditable editing or dismiss button
+        function handleNotificationCardClick(event, id) {
+            if (event.target.closest('button')) return;
+            if (event.target.isContentEditable || event.target.closest('[contenteditable="true"]')) return;
+            openEmailViewer(id);
+        }
+
+        // Render all stacked notification boxes
+        function renderNotifications() {
+            const container = document.getElementById('notification-stack');
+            const isLight = cardTheme === 'light';
+
+            const cardBg = isLight
+                ? 'bg-white/85 hover:bg-white/95 text-zinc-900 border-white/65'
+                : 'bg-zinc-900/80 hover:bg-zinc-900/90 text-zinc-100 border-white/15';
+
+            const subText = isLight ? 'text-zinc-800' : 'text-zinc-300';
+            const timeText = isLight ? 'text-zinc-500' : 'text-zinc-400';
+            const iconBoxBg = isLight ? 'bg-white shadow-sm' : 'bg-zinc-800/90 shadow-sm';
+            const pillTagBg = isLight ? 'bg-zinc-100 text-zinc-600 border-zinc-200/80' : 'bg-white/10 text-zinc-300 border-white/10';
+
+            container.innerHTML = notifications.map((item) => {
+                const providerBadgeLabel = item.type === 'outlook'
+                    ? 'Open in Outlook'
+                    : item.type === 'icici'
+                        ? 'View Alert'
+                        : 'Open in Gmail';
+
+                return `
+                <article 
+                    data-id="${item.id}"
+                    onclick="handleNotificationCardClick(event, ${item.id})"
+                    role="button"
+                    tabindex="0"
+                    onkeydown="if(event.key==='Enter' && !event.target.isContentEditable){ openEmailViewer(${item.id}); }"
+                    class="group relative ${cardBg} backdrop-blur-xl border rounded-[18px] px-3.5 py-2.5 shadow-notif transition-all duration-200 cursor-pointer active:scale-[0.99]"
+                >
+                    <!-- Delete button on hover/focus -->
+                    <button 
+                        type="button"
+                        onclick="event.stopPropagation(); removeCard(${item.id})"
+                        title="Dismiss notification"
+                        class="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-zinc-800 text-white text-[12px] flex items-center justify-center shadow hover:bg-red-500 transition cursor-pointer z-10"
+                    >×</button>
+
+                    <div class="flex items-start gap-3">
+                        <!-- Left App Icon Badge -->
+                        <div class="mt-0.5 w-10 h-10 rounded-xl ${iconBoxBg} flex items-center justify-center shrink-0">
+                            ${getAppIconSVG(item.type)}
+                        </div>
+
+                        <!-- Right Text Stack -->
+                        <div class="flex-1 min-w-0">
+                            <!-- Header Row: App Name + Provider Action Pill + Timestamp -->
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span 
+                                        contenteditable="true"
+                                        onclick="event.stopPropagation()"
+                                        onblur="updateField(${item.id}, 'appName', this.innerText)"
+                                        class="text-[12.5px] font-bold tracking-tight truncate outline-none focus:ring-1 focus:ring-blue-500 rounded px-0.5 cursor-text"
+                                    >${escapeHTML(item.appName)}</span>
+                                    <span class="hidden sm:inline-flex items-center gap-0.5 text-[9.5px] font-medium px-1.5 py-0.2 rounded-full border ${pillTagBg} opacity-75 group-hover:opacity-100 transition">
+                                        ${providerBadgeLabel}
+                                    </span>
+                                </div>
+                                <span 
+                                    contenteditable="true"
+                                    onclick="event.stopPropagation()"
+                                    onblur="updateField(${item.id}, 'time', this.innerText)"
+                                    class="text-[11px] ${timeText} font-normal shrink-0 outline-none focus:ring-1 focus:ring-blue-500 rounded px-0.5 cursor-text"
+                                >${escapeHTML(item.time)}</span>
+                            </div>
+
+                            <!-- Optional Bold Subject Title -->
+                            ${item.title ? `
+                            <div 
+                                contenteditable="true"
+                                onclick="event.stopPropagation()"
+                                onblur="updateField(${item.id}, 'title', this.innerText)"
+                                class="text-[12.5px] font-bold leading-snug mt-0.5 outline-none focus:ring-1 focus:ring-blue-500 rounded px-0.5 cursor-text"
+                            >${escapeHTML(item.title)}</div>
+                            ` : ''}
+
+                            <!-- Message Body -->
+                            <div 
+                                contenteditable="true"
+                                onclick="event.stopPropagation()"
+                                onblur="updateField(${item.id}, 'body', this.innerText)"
+                                class="text-[11.5px] ${subText} leading-[1.35] whitespace-pre-line mt-0.5 outline-none focus:ring-1 focus:ring-blue-500 rounded px-0.5 cursor-text"
+                            >${escapeHTML(item.body)}</div>
+                        </div>
+                    </div>
+                </article>
+            `}).join('');
+
+            const unreadCounter = document.getElementById('unread-counter');
+            if (unreadCounter) {
+                unreadCounter.textContent = `${notifications.length} unread notification${notifications.length === 1 ? '' : 's'}`;
+            }
+            const hasJoining = notifications.some(n => n.id === 5);
+            const joinBtnLabel = document.querySelector('#toggle-joining-btn span');
+            if (joinBtnLabel) {
+                joinBtnLabel.textContent = hasJoining ? 'Remove 5th Joining Letter Card' : 'Include 5th Joining Letter Card';
+            }
+        }
+
+        // Ensure dynamically added or custom cards also have rich email/SMS metadata
+        function ensureRichDetails(item) {
+            if (item.type === 'icici') {
+                if (!item.smsDetails) {
+                    item.smsDetails = {
+                        senderId: 'VM-ICICIB',
+                        senderDisplay: 'ICICI Bank Alerts',
+                        verifiedBadge: 'Verified Business • DLT Registered',
+                        accountMasked: 'Savings A/c XX1234',
+                        amountFormatted: 'INR 15,00,000.00',
+                        transactionType: 'NEFT / IMPS Credit',
+                        txnDate: '05-Dec-2026, 10:48 AM IST',
+                        utrReference: 'ICICN26339104822',
+                        remarks: 'Google Relocation & Joining Bonus',
+                        availableBalance: 'INR 1,09,18,450.75',
+                        historyMessages: [
+                            { time: 'Today, 10:48 AM', text: item.body }
+                        ]
+                    };
+                }
+                return item;
+            }
+
+            if (!item.emailDetails) {
+                const isOutlook = item.type === 'outlook';
+                item.emailDetails = {
+                    folder: 'Inbox',
+                    labels: ['Inbox', 'Google Hyderabad'],
+                    senderName: isOutlook ? 'HR People Operations' : (item.appName || 'Google People Ops'),
+                    senderInitials: isOutlook ? 'HR' : 'G',
+                    senderEmail: isOutlook ? 'hr-peopleops@enterprise-corp.com' : 'people-ops-hyd@google.com',
+                    recipientName: 'Avneet Kumar',
+                    recipientEmail: isOutlook ? 'avneet.kumar@enterprise-corp.com' : 'avneet.kumar@gmail.com',
+                    ccEmail: '',
+                    fullDate: 'Sat, Dec 5, 2026 at 10:52 AM',
+                    importance: 'Normal',
+                    subject: item.title || `${item.appName} — Official Notification`,
+                    fullBody: item.body,
+                    attachments: []
+                };
+            }
+            return item;
+        }
+
+        // Open provider-specific email/message viewer inside the device screen
+        function openEmailViewer(id) {
+            const found = notifications.find(n => n.id === id);
+            if (!found) return;
+            ensureRichDetails(found);
+
+            activeViewerItemId = id;
+            activeAttachmentPreview = null;
+            showRecipientPopover = false;
+            replyDraftText = '';
+            replySentConfirmation = false;
+
+            const overlay = document.getElementById('email-viewer-overlay');
+            renderEmailViewer();
+            overlay.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                overlay.classList.remove('opacity-0', 'translate-y-3');
+                overlay.classList.add('opacity-100', 'translate-y-0');
+            });
+        }
+
+        function closeEmailViewer() {
+            const overlay = document.getElementById('email-viewer-overlay');
+            overlay.classList.remove('opacity-100', 'translate-y-0');
+            overlay.classList.add('opacity-0', 'translate-y-3');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                activeViewerItemId = null;
+                activeAttachmentPreview = null;
+                showRecipientPopover = false;
+            }, 220);
+        }
+
+        function toggleAttachmentPreview(index) {
+            activeAttachmentPreview = activeAttachmentPreview === index ? null : index;
+            renderEmailViewer();
+        }
+
+        function toggleRecipientDetails() {
+            showRecipientPopover = !showRecipientPopover;
+            renderEmailViewer();
+        }
+
+        function triggerQuickReply(prefillText = '') {
+            replyDraftText = prefillText || 'Thank you for the update and confirmation!';
+            replySentConfirmation = false;
+            renderEmailViewer();
+            setTimeout(() => {
+                const box = document.getElementById('inapp-reply-textarea');
+                if (box) box.focus();
+            }, 40);
+        }
+
+        function sendInAppReply() {
+            const box = document.getElementById('inapp-reply-textarea');
+            const text = box ? box.value.trim() : replyDraftText.trim();
+            if (!text) return;
+            replyDraftText = text;
+            replySentConfirmation = true;
+            renderEmailViewer();
+        }
+
+        // Master renderer dispatching to Outlook, Gmail/Google Workspace, or ICICI Bank SMS UI
+        function renderEmailViewer() {
+            const overlay = document.getElementById('email-viewer-overlay');
+            const item = notifications.find(n => n.id === activeViewerItemId);
+            if (!item || !overlay) return;
+
+            const fsSafeTopPad = isFullScreen ? 'pt-14 sm:pt-14' : 'pt-3';
+
+            if (item.type === 'outlook') {
+                overlay.innerHTML = renderOutlookLayout(item, fsSafeTopPad);
+            } else if (item.type === 'icici') {
+                overlay.innerHTML = renderIciciSmsLayout(item, fsSafeTopPad);
+            } else {
+                overlay.innerHTML = renderGmailLayout(item, fsSafeTopPad);
+            }
+        }
+
+        // 1. MICROSOFT OUTLOOK AUTHENTIC READING PANE LAYOUT (#0078D4 Fluent UI)
+        function renderOutlookLayout(item, topPadClass) {
+            const d = item.emailDetails;
+            const attachments = d.attachments || [];
+            const previewAtt = activeAttachmentPreview !== null ? attachments[activeAttachmentPreview] : null;
+
+            return `
+            <div class="flex flex-col h-full w-full bg-[#F3F2F1] text-[#242424] font-outlook overflow-hidden">
+                <!-- Outlook Signature #0078D4 Brand Top App Bar -->
+                <div class="bg-[#0078D4] text-white ${topPadClass} pb-2.5 px-3.5 sm:px-5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <button type="button" onclick="closeEmailViewer()" class="p-1.5 -ml-1 rounded-md hover:bg-white/15 active:bg-white/25 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer" title="Back to Notifications">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                            <span>Back</span>
+                        </button>
+                        <div class="h-4 w-[1px] bg-white/25"></div>
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 5.5A1.5 1.5 0 014.5 4h15A1.5 1.5 0 0121 5.5v13a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 18.5v-13zm2.2.5L12 11.1 18.8 6H5.2zM19 18V8.4l-6.4 4.8a1 1 0 01-1.2 0L5 8.4V18h14z"/>
+                            </svg>
+                            <span class="text-xs sm:text-sm font-semibold tracking-tight truncate">Outlook</span>
+                            <span class="hidden sm:inline text-[11px] text-white/80 font-normal">• ${escapeHTML(d.folder || 'Inbox')}</span>
+                        </div>
+                    </div>
+
+                    <!-- Outlook Header Quick Actions -->
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="triggerQuickReply('Thank you for the confirmation and support!')" class="p-1.5 rounded hover:bg-white/15 transition cursor-pointer" title="Reply">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                        </button>
+                        <button type="button" onclick="closeEmailViewer()" class="p-1.5 rounded hover:bg-white/15 transition cursor-pointer" title="Close Outlook Viewer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Outlook Fluent UI Command Ribbon -->
+                <div class="bg-white border-b border-[#EDEBE9] px-3.5 sm:px-5 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto shrink-0 text-[11.5px] font-medium text-[#323130]">
+                    <button type="button" onclick="triggerQuickReply('Thank you, I acknowledge receipt of this HR update.')" class="px-2.5 py-1 rounded bg-[#EFF6FC] text-[#0078D4] hover:bg-[#DEECF9] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                        <span>Reply</span>
+                    </button>
+                    <button type="button" onclick="triggerQuickReply('Thank you team for all the support during my transition!')" class="px-2.5 py-1 rounded hover:bg-[#F3F2F1] flex items-center gap-1 shrink-0 transition cursor-pointer">
+                        <span>Reply All</span>
+                    </button>
+                    <button type="button" onclick="triggerQuickReply('Forwarding this official HR confirmation for records.')" class="px-2.5 py-1 rounded hover:bg-[#F3F2F1] flex items-center gap-1 shrink-0 transition cursor-pointer">
+                        <span>Forward</span>
+                    </button>
+                    <div class="h-4 w-[1px] bg-[#EDEBE9] mx-0.5 shrink-0"></div>
+                    <button type="button" onclick="closeEmailViewer()" class="px-2 py-1 rounded hover:bg-[#F3F2F1] text-[#605E5C] flex items-center gap-1 shrink-0 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                        <span>Archive</span>
+                    </button>
+                    <span class="ml-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#A4262C] bg-[#FDE7E9] px-2 py-0.5 rounded shrink-0">
+                        ! ${escapeHTML(d.importance || 'High Importance')}
+                    </span>
+                </div>
+
+                <!-- Scrollable Outlook Reading Surface -->
+                <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3">
+                    <!-- Subject Card Header -->
+                    <div class="bg-white rounded-lg border border-[#EDEBE9] shadow-sm p-3.5 sm:p-5">
+                        <div class="flex items-start justify-between gap-2">
+                            <h2 class="text-[15px] sm:text-[18px] font-semibold text-[#242424] leading-snug">
+                                ${escapeHTML(item.title || d.subject)}
+                            </h2>
+                            <span class="text-[10.5px] font-medium px-2 py-0.5 rounded bg-[#F3F2F1] text-[#605E5C] shrink-0">
+                                ${escapeHTML(d.folder || 'Inbox')}
+                            </span>
+                        </div>
+
+                        <!-- Sender & Metadata Block -->
+                        <div class="mt-3.5 pt-3 border-t border-[#F3F2F1] flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-full bg-[#0078D4] text-white font-semibold text-sm flex items-center justify-center shrink-0 shadow-sm">
+                                ${escapeHTML(d.senderInitials || 'HR')}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-baseline justify-between gap-1">
+                                    <div class="text-[13px] font-semibold text-[#242424] truncate">
+                                        ${escapeHTML(d.senderName)}
+                                    </div>
+                                    <div class="text-[11px] text-[#605E5C] shrink-0">
+                                        ${escapeHTML(d.fullDate)}
+                                    </div>
+                                </div>
+                                <div class="text-[11.5px] text-[#605E5C] truncate">
+                                    &lt;${escapeHTML(d.senderEmail)}&gt;
+                                </div>
+                                <div class="mt-1.5 text-[11.5px] text-[#605E5C] space-y-0.5">
+                                    <div><span class="font-semibold text-[#323130]">To:</span> ${escapeHTML(d.recipientName)} &lt;${escapeHTML(d.recipientEmail)}&gt;</div>
+                                    ${d.ccEmail ? `<div><span class="font-semibold text-[#323130]">Cc:</span> ${escapeHTML(d.ccEmail)}</div>` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Outlook Attachment Bar -->
+                        ${attachments.length ? `
+                        <div class="mt-3.5 pt-3 border-t border-[#F3F2F1]">
+                            <div class="text-[11px] font-semibold text-[#605E5C] mb-2">1 Attachment • Click to preview</div>
+                            <div class="flex flex-wrap gap-2">
+                                ${attachments.map((att, idx) => `
+                                    <button type="button" onclick="toggleAttachmentPreview(${idx})" class="flex items-center gap-2.5 px-3 py-2 rounded-md border ${activeAttachmentPreview === idx ? 'border-[#0078D4] bg-[#EFF6FC]' : 'border-[#EDEBE9] bg-[#FAF9F8] hover:bg-[#F3F2F1]'} text-left transition cursor-pointer">
+                                        <div class="w-7 h-7 rounded bg-[#A4262C] text-white text-[9px] font-bold flex items-center justify-center shrink-0">PDF</div>
+                                        <div class="min-w-0">
+                                            <div class="text-[11.5px] font-semibold text-[#242424] truncate max-w-[200px] sm:max-w-[280px]">${escapeHTML(att.name)}</div>
+                                            <div class="text-[10px] text-[#605E5C]">${escapeHTML(att.size)} • ${activeAttachmentPreview === idx ? 'Hide Preview' : 'Preview Document'}</div>
+                                        </div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                            ${previewAtt ? `
+                            <div class="mt-2.5 p-3 rounded-md bg-[#FAF9F8] border-l-4 border-[#0078D4] text-[11.5px] text-[#323130]">
+                                <div class="font-bold text-[#0078D4] mb-1">${escapeHTML(previewAtt.previewTitle)}</div>
+                                <pre class="font-sans whitespace-pre-wrap leading-relaxed text-[11px] text-[#323130]">${escapeHTML(previewAtt.previewContent)}</pre>
+                            </div>
+                            ` : ''}
+                        </div>
+                        ` : ''}
+
+                        <!-- Outlook Message Body -->
+                        <div class="mt-4 pt-3 border-t border-[#F3F2F1] text-[13px] sm:text-[13.5px] text-[#242424] leading-relaxed whitespace-pre-line">
+                            ${escapeHTML(d.fullBody)}
+                        </div>
+
+                        <!-- Bottom Quick Reply Controls -->
+                        <div class="mt-5 pt-3 border-t border-[#EDEBE9] flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="triggerQuickReply('Thank you for the confirmation and smooth transition support!')" class="px-3.5 py-1.5 rounded border border-[#8A8886] hover:bg-[#F3F2F1] text-[12px] font-semibold text-[#242424] flex items-center gap-1.5 transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-[#0078D4]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                <span>Reply</span>
+                            </button>
+                            <button type="button" onclick="triggerQuickReply('Forwarding this official HR letter for records.')" class="px-3.5 py-1.5 rounded border border-[#8A8886] hover:bg-[#F3F2F1] text-[12px] font-semibold text-[#242424] flex items-center gap-1.5 transition cursor-pointer">
+                                <span>Forward</span>
+                            </button>
+                        </div>
+
+                        <!-- Inline Reply Composer Box -->
+                        ${renderInlineReplyComposer('#0078D4', d.senderEmail)}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        // 2. GMAIL / GOOGLE WORKSPACE MATERIAL YOU READING VIEW (#F6F8FC)
+        function renderGmailLayout(item, topPadClass) {
+            const d = item.emailDetails;
+            const attachments = d.attachments || [];
+            const previewAtt = activeAttachmentPreview !== null ? attachments[activeAttachmentPreview] : null;
+            const labels = d.labels || ['Inbox'];
+
+            return `
+            <div class="flex flex-col h-full w-full bg-[#F6F8FC] text-[#1F1F1F] font-sans overflow-hidden">
+                <!-- Gmail Top Action Toolbar -->
+                <div class="bg-[#F6F8FC] ${topPadClass} pb-2.5 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="closeEmailViewer()" class="p-2 -ml-1 rounded-full hover:bg-[#E8EAED] active:bg-[#DADCE0] text-[#444746] transition flex items-center gap-1.5 cursor-pointer" title="Back to Notifications">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        </button>
+                        <div class="flex items-center gap-1.5 pl-1">
+                            ${getAppIconSVG(item.type === 'google' ? 'google' : 'gmail', 'w-5 h-5')}
+                            <span class="text-xs sm:text-sm font-semibold text-[#444746]">${item.type === 'google' ? 'Google Workspace' : 'Gmail'}</span>
+                        </div>
+                    </div>
+
+                    <!-- Gmail Top Icons: Archive, Spam, Delete, Mark Unread, Close -->
+                    <div class="flex items-center gap-0.5 sm:gap-1 text-[#444746]">
+                        <button type="button" onclick="closeEmailViewer()" class="p-2 rounded-full hover:bg-[#E8EAED] transition cursor-pointer" title="Archive">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                        </button>
+                        <button type="button" onclick="closeEmailViewer()" class="p-2 rounded-full hover:bg-[#E8EAED] transition cursor-pointer" title="Delete">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                        <button type="button" onclick="triggerQuickReply('Thank you! Excited to join Google Hyderabad!')" class="p-2 rounded-full hover:bg-[#E8EAED] transition cursor-pointer" title="Reply">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                        </button>
+                        <button type="button" onclick="closeEmailViewer()" class="p-2 rounded-full hover:bg-[#E8EAED] transition cursor-pointer" title="Close">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Rounded White Gmail Reading Card Container -->
+                <div class="flex-1 mx-2 sm:mx-4 mb-2 sm:mb-4 bg-white rounded-2xl shadow-sm border border-[#E0E3EB] overflow-y-auto p-4 sm:p-6">
+                    <!-- Gmail Subject Line + Label Chips -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-[17px] sm:text-[21px] font-normal text-[#1F1F1F] leading-snug">
+                            ${escapeHTML(d.subject || item.title)}
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${labels.map(lbl => `
+                                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium ${lbl === 'Important' ? 'bg-[#FEF7E0] text-[#B06000]' : 'bg-[#E8EAED] text-[#444746]'}">
+                                    ${escapeHTML(lbl)}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Google Multi-Color Subtle Accent Line -->
+                    <div class="h-[2px] w-24 rounded-full flex overflow-hidden mt-2.5 opacity-80">
+                        <div class="flex-1 bg-[#4285F4]"></div>
+                        <div class="flex-1 bg-[#EA4335]"></div>
+                        <div class="flex-1 bg-[#FBBC05]"></div>
+                        <div class="flex-1 bg-[#34A853]"></div>
+                    </div>
+
+                    <!-- Sender Row with Google Circular Avatar & "to me" Popover -->
+                    <div class="mt-4 flex items-start justify-between gap-2.5">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-full bg-white border border-[#DADCE0] shadow-xs flex items-center justify-center shrink-0">
+                                ${getAppIconSVG('google', 'w-6 h-6')}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[13.5px] font-semibold text-[#1F1F1F]">${escapeHTML(d.senderName)}</span>
+                                    <span class="text-[11px] text-[#5F6368] truncate">&lt;${escapeHTML(d.senderEmail)}&gt;</span>
+                                </div>
+                                <button type="button" onclick="toggleRecipientDetails()" class="mt-0.5 inline-flex items-center gap-1 text-[11.5px] text-[#5F6368] hover:text-[#1F1F1F] cursor-pointer">
+                                    <span>to me (${escapeHTML(d.recipientName)})</span>
+                                    <svg class="w-3.5 h-3.5 transition-transform ${showRecipientPopover ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[11px] text-[#5F6368] hidden sm:inline">${escapeHTML(item.time)}</span>
+                            <span class="text-amber-400 text-base leading-none select-none" title="Starred">★</span>
+                        </div>
+                    </div>
+
+                    <!-- Expandable Gmail Header Details Popover -->
+                    ${showRecipientPopover ? `
+                    <div class="mt-2.5 p-3 rounded-xl bg-[#F8FAFD] border border-[#E0E3EB] text-[11.5px] text-[#444746] space-y-1">
+                        <div><span class="text-[#5F6368] inline-block w-16">from:</span> <span class="font-medium text-[#1F1F1F]">${escapeHTML(d.senderName)}</span> &lt;${escapeHTML(d.senderEmail)}&gt;</div>
+                        <div><span class="text-[#5F6368] inline-block w-16">to:</span> ${escapeHTML(d.recipientName)} &lt;${escapeHTML(d.recipientEmail)}&gt;</div>
+                        <div><span class="text-[#5F6368] inline-block w-16">date:</span> ${escapeHTML(d.fullDate)}</div>
+                        <div><span class="text-[#5F6368] inline-block w-16">security:</span> Standard encryption (TLS) • Verified by Google</div>
+                    </div>
+                    ` : ''}
+
+                    <!-- Gmail Email Body -->
+                    <div class="mt-4 text-[13.5px] text-[#202124] leading-[1.6] whitespace-pre-line">
+                        ${escapeHTML(d.fullBody)}
+                    </div>
+
+                    <!-- Gmail PDF Attachment Chips -->
+                    ${attachments.length ? `
+                    <div class="mt-5 pt-4 border-t border-[#F1F3F4]">
+                        <div class="text-[11.5px] font-medium text-[#5F6368] mb-2.5">
+                            ${attachments.length} Attachment${attachments.length > 1 ? 's' : ''} • Scanned by Gmail
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            ${attachments.map((att, idx) => `
+                                <button type="button" onclick="toggleAttachmentPreview(${idx})" class="flex items-center gap-3 p-2.5 rounded-xl border ${activeAttachmentPreview === idx ? 'border-[#1A73E8] bg-[#E8F0FE]/60' : 'border-[#DADCE0] bg-[#F8FAFD] hover:bg-[#F1F3F4]'} text-left transition cursor-pointer">
+                                    <div class="w-9 h-9 rounded-lg ${att.accent === 'blue' ? 'bg-[#1A73E8]' : att.accent === 'green' ? 'bg-[#1E8E3E]' : 'bg-[#D93025]'} text-white text-[10px] font-bold flex items-center justify-center shrink-0 shadow-xs">
+                                        PDF
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-[12px] font-semibold text-[#1F1F1F] truncate">${escapeHTML(att.name)}</div>
+                                        <div class="text-[10.5px] text-[#5F6368]">${escapeHTML(att.size)} • ${activeAttachmentPreview === idx ? 'Close preview' : 'Tap to preview'}</div>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        ${previewAtt ? `
+                        <div class="mt-3 p-3.5 rounded-xl bg-[#F8FAFD] border border-[#D2E3FC] text-[#1F1F1F]">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="text-[12px] font-bold text-[#1A73E8]">${escapeHTML(previewAtt.previewTitle)}</span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E6F4EA] text-[#137333]">Verified PDF</span>
+                            </div>
+                            <pre class="font-sans whitespace-pre-wrap text-[11.5px] text-[#3C4043] leading-relaxed">${escapeHTML(previewAtt.previewContent)}</pre>
+                        </div>
+                        ` : ''}
+                    </div>
+                    ` : ''}
+
+                    <!-- Gmail Pill-Shaped Reply & Forward Buttons -->
+                    <div class="mt-6 pt-3 flex flex-wrap items-center gap-2.5">
+                        <button type="button" onclick="triggerQuickReply('Thank you Ananya & Google Recruiting team! I am thrilled to accept the offer and join Google Hyderabad on 21-Dec-2026!')" class="px-4 py-2 rounded-full border border-[#747775] hover:bg-[#F1F3F4] text-[12.5px] font-medium text-[#444746] flex items-center gap-2 transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                            <span>Reply</span>
+                        </button>
+                        <button type="button" onclick="triggerQuickReply('Sharing my official Google Hyderabad Offer & Joining Letter!')" class="px-4 py-2 rounded-full border border-[#747775] hover:bg-[#F1F3F4] text-[12.5px] font-medium text-[#444746] flex items-center gap-2 transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+                            <span>Forward</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Reply Composer Box -->
+                    ${renderInlineReplyComposer('#1A73E8', d.senderEmail)}
+                </div>
+            </div>`;
+        }
+
+        // 3. ICICI BANK / VERIFIED MESSAGES ALERT VIEWER
+        function renderIciciSmsLayout(item, topPadClass) {
+            const s = item.smsDetails;
+            return `
+            <div class="flex flex-col h-full w-full bg-[#F8F9FB] text-zinc-900 font-sans overflow-hidden">
+                <!-- ICICI Bank Maroon/Orange Brand Header -->
+                <div class="bg-gradient-to-r from-[#9B1E26] to-[#C8372D] text-white ${topPadClass} pb-3 px-3.5 sm:px-5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <button type="button" onclick="closeEmailViewer()" class="p-1.5 -ml-1 rounded-full hover:bg-white/15 transition flex items-center gap-1 text-xs font-semibold cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                            <span>Back</span>
+                        </button>
+                        <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0">
+                            ${getAppIconSVG('icici', 'w-5 h-5')}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-bold truncate flex items-center gap-1.5">
+                                <span>${escapeHTML(s.senderDisplay)}</span>
+                                <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-400 text-zinc-950 text-[9px] font-extrabold">✓</span>
+                            </div>
+                            <div class="text-[10.5px] text-white/85 truncate">${escapeHTML(s.senderId)} • ${escapeHTML(s.verifiedBadge)}</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeEmailViewer()" class="p-1.5 rounded-full hover:bg-white/15 transition cursor-pointer" title="Close">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Rich Transaction Summary + Verified SMS Thread -->
+                <div class="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+                    <!-- Credited Amount Hero Receipt Card -->
+                    <div class="bg-white rounded-2xl border border-zinc-200/90 shadow-sm overflow-hidden">
+                        <div class="bg-emerald-50 border-b border-emerald-100 px-4 py-2.5 flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                Amount Credited
+                            </span>
+                            <span class="text-[11px] font-medium text-emerald-700">${escapeHTML(s.transactionType)}</span>
+                        </div>
+                        <div class="p-4 sm:p-5">
+                            <div class="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
+                                ${escapeHTML(s.amountFormatted)}
+                            </div>
+                            <div class="text-xs text-zinc-500 mt-1">
+                                Credited to <span class="font-semibold text-zinc-800">${escapeHTML(s.accountMasked)}</span>
+                            </div>
+
+                            <div class="mt-4 pt-3.5 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                <div class="bg-zinc-50 rounded-xl p-2.5">
+                                    <div class="text-[10.5px] text-zinc-500">Remarks / Narration</div>
+                                    <div class="font-semibold text-zinc-900 mt-0.5">${escapeHTML(s.remarks)}</div>
+                                </div>
+                                <div class="bg-zinc-50 rounded-xl p-2.5">
+                                    <div class="text-[10.5px] text-zinc-500">Transaction Date</div>
+                                    <div class="font-semibold text-zinc-900 mt-0.5">${escapeHTML(s.txnDate)}</div>
+                                </div>
+                                <div class="bg-zinc-50 rounded-xl p-2.5">
+                                    <div class="text-[10.5px] text-zinc-500">UTR / Reference No.</div>
+                                    <div class="font-mono font-semibold text-zinc-800 mt-0.5">${escapeHTML(s.utrReference)}</div>
+                                </div>
+                                <div class="bg-zinc-50 rounded-xl p-2.5">
+                                    <div class="text-[10.5px] text-zinc-500">Updated Available Balance</div>
+                                    <div class="font-semibold text-emerald-700 mt-0.5">${escapeHTML(s.availableBalance)}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Original SMS Bubble -->
+                    <div class="space-y-1.5">
+                        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 px-1">Official Bank SMS Alert</div>
+                        <div class="bg-white border border-zinc-200 rounded-2xl rounded-tl-sm p-3.5 shadow-xs text-[12.5px] text-zinc-800 leading-relaxed whitespace-pre-line">
+                            ${escapeHTML(item.body)}
+                            <div class="mt-2 pt-2 border-t border-zinc-100 text-[10.5px] text-zinc-400 flex items-center justify-between">
+                                <span>Verified by ICICI Bank • ${escapeHTML(s.senderId)}</span>
+                                <span>${escapeHTML(item.time)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        // Reusable inline reply composer inside Outlook & Gmail viewers
+        function renderInlineReplyComposer(accentHex, recipientEmail) {
+            if (!replyDraftText && !replySentConfirmation) return '';
+            if (replySentConfirmation) {
+                return `
+                <div class="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2">
+                    <div>
+                        <span class="font-bold">Reply sent</span> to <span class="font-medium">${escapeHTML(recipientEmail)}</span>: "${escapeHTML(replyDraftText)}"
+                    </div>
+                    <button type="button" onclick="replyDraftText=''; replySentConfirmation=false; renderEmailViewer();" class="text-[11px] font-semibold underline shrink-0 cursor-pointer">Dismiss</button>
+                </div>`;
+            }
+
+            return `
+            <div class="mt-4 p-3 rounded-xl border border-zinc-300 bg-zinc-50 space-y-2.5">
+                <div class="text-[11px] text-zinc-600 flex items-center justify-between">
+                    <span>Replying to <strong class="text-zinc-900">${escapeHTML(recipientEmail)}</strong></span>
+                    <button type="button" onclick="replyDraftText=''; renderEmailViewer();" class="text-zinc-400 hover:text-zinc-700 font-bold cursor-pointer">✕</button>
+                </div>
+                <textarea id="inapp-reply-textarea" rows="3" oninput="replyDraftText=this.value" class="w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-xs text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500">${escapeHTML(replyDraftText)}</textarea>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="replyDraftText=''; renderEmailViewer();" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 transition cursor-pointer">Discard</button>
+                    <button type="button" onclick="sendInAppReply()" style="background-color: ${accentHex};" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-95 transition cursor-pointer">Send Reply</button>
+                </div>
+            </div>`;
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function updateField(id, field, value) {
+            const target = notifications.find(n => n.id === id);
+            if (target) {
+                target[field] = value.trim();
+                if (target.emailDetails) {
+                    if (field === 'title') target.emailDetails.subject = target[field];
+                    if (field === 'body') target.emailDetails.fullBody = target[field];
+                }
+            }
+        }
+
+        function removeCard(id) {
+            if (activeViewerItemId === id) closeEmailViewer();
+            notifications = notifications.filter(n => n.id !== id);
+            renderNotifications();
+        }
+
+        function toggleJoiningCard() {
+            const exists = notifications.some(n => n.id === 5);
+            if (exists) {
+                notifications = notifications.filter(n => n.id !== 5);
+            } else {
+                notifications.push(JSON.parse(JSON.stringify(JOINING_LETTER_CARD)));
+            }
+            renderNotifications();
+        }
+
+        function addNotificationCard() {
+            const presets = [
+                {
+                    type: 'google',
+                    appName: 'Google People Ops',
+                    time: 'just now',
+                    title: 'Welcome Kit & Laptop – Hyderabad',
+                    body: 'Hi Avneet Kumar,\nYour Google Pixel & MacBook Pro are ready for pickup at Building 13, HITEC City.',
+                    emailDetails: {
+                        labels: ['Inbox', 'IT Provisioning'],
+                        senderName: 'Google CorpTech & IT Provisioning',
+                        senderInitials: 'G',
+                        senderEmail: 'corptech-hyd@google.com',
+                        recipientName: 'Avneet Kumar',
+                        recipientEmail: 'avneet.kumar@gmail.com',
+                        fullDate: 'Sat, Dec 5, 2026, 10:52 AM',
+                        subject: 'Welcome Kit, Pixel 10 Pro & MacBook Pro Ready — Google Hyderabad (Bldg 13)',
+                        fullBody: 'Hi Avneet Kumar,\n\nYour developer workstation (MacBook Pro 16" M4 Max, 64GB RAM) and Google Pixel 10 Pro corporate device have been provisioned and assigned to your profile.\n\nPickup Location: TechStop Lounge, Ground Floor, Building 13, HITEC City Campus, Hyderabad.\n\nCheers,\nGoogle CorpTech Hyderabad',
+                        attachments: []
+                    }
+                },
+                {
+                    type: 'gmail',
+                    appName: 'Gmail',
+                    time: '1m ago',
+                    title: 'Google Hyderabad – Joining Letter Signed',
+                    body: 'Thank you Avneet Kumar! Your signed Offer Letter & Joining Letter have been countersigned by Google India.',
+                    emailDetails: {
+                        labels: ['Inbox', 'Important'],
+                        senderName: 'Google India Executive Staffing',
+                        senderInitials: 'G',
+                        senderEmail: 'executive-staffing-in@google.com',
+                        recipientName: 'Avneet Kumar',
+                        recipientEmail: 'avneet.kumar@gmail.com',
+                        fullDate: 'Sat, Dec 5, 2026, 10:51 AM',
+                        subject: 'Countersigned Offer & Joining Letter — Avneet Kumar (Google Hyderabad)',
+                        fullBody: 'Hi Avneet Kumar,\n\nWe have received your digital signature and countersigned your official Google India Offer Letter and Joining Letter.\n\nWe look forward to welcoming you on 21-Dec-2026 at Google Hyderabad!\n\nWarm regards,\nGoogle India Staffing',
+                        attachments: []
+                    }
+                },
+                {
+                    type: 'icici',
+                    appName: 'ICICI Bank',
+                    time: '3m ago',
+                    title: '',
+                    body: 'A/c XX1234 credited with INR 15,00,000.00 on 05-Dec-2026. (Google Relocation & Joining Bonus)\n- ICICI Bank',
+                    smsDetails: {
+                        senderId: 'VM-ICICIB',
+                        senderDisplay: 'ICICI Bank Alerts',
+                        verifiedBadge: 'Verified Business • DLT Registered',
+                        accountMasked: 'Savings A/c XX1234',
+                        amountFormatted: 'INR 15,00,000.00',
+                        transactionType: 'NEFT Credit',
+                        txnDate: '05-Dec-2026, 10:49 AM IST',
+                        utrReference: 'ICICN26339884120',
+                        remarks: 'Google Relocation & Joining Bonus',
+                        availableBalance: 'INR 1,09,18,450.75',
+                        historyMessages: []
+                    }
+                }
+            ];
+            const pick = JSON.parse(JSON.stringify(presets[notifications.length % presets.length]));
+            notifications.unshift({
+                id: Date.now(),
+                ...pick
+            });
+            renderNotifications();
+        }
+
+        function resetNotifications() {
+            closeEmailViewer();
+            notifications = JSON.parse(JSON.stringify(DEFAULT_NOTIFICATIONS));
+            renderNotifications();
+        }
+
+        function setWallpaper(mode) {
+            currentWallpaperMode = mode;
+            const screen = document.getElementById('phone-screen');
+            document.querySelectorAll('.wp-btn').forEach(b => b.classList.remove('ring-2', 'ring-blue-500'));
+            const activeWp = document.getElementById(`wp-${mode}`);
+            if (activeWp) {
+                activeWp.classList.add('ring-2', 'ring-blue-500');
+            }
+
+            screen.classList.remove(
+                'from-[#17324d]', 'via-[#1f5956]', 'to-[#3c5954]',
+                'from-[#294346]', 'via-[#5e7c7b]', 'to-[#8f927e]',
+                'from-zinc-950', 'via-slate-900', 'to-zinc-900',
+                'from-slate-200', 'via-blue-100', 'to-emerald-100'
+            );
+
+            if (mode === 'google_hyd') {
+                screen.classList.add('from-[#17324d]', 'via-[#1f5956]', 'to-[#3c5954]');
+            } else if (mode === 'office') {
+                screen.classList.add('from-[#294346]', 'via-[#5e7c7b]', 'to-[#8f927e]');
+            } else if (mode === 'midnight') {
+                screen.classList.add('from-zinc-950', 'via-slate-900', 'to-zinc-900');
+            } else {
+                screen.classList.add('from-slate-200', 'via-blue-100', 'to-emerald-100');
+            }
+        }
+
+        function setCardTheme(theme) {
+            cardTheme = theme;
+            const lightBtn = document.getElementById('theme-light');
+            const darkBtn = document.getElementById('theme-dark');
+            if (theme === 'light') {
+                lightBtn.className = 'min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-zinc-800 text-white shadow transition cursor-pointer';
+                darkBtn.className = 'min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer';
+            } else {
+                darkBtn.className = 'min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-zinc-800 text-white shadow transition cursor-pointer';
+                lightBtn.className = 'min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer';
+            }
+            renderNotifications();
+        }
+
+        function shuffleNotice() {
+            const stack = document.getElementById('notification-stack');
+            stack.classList.add('scale-[0.98]');
+            setTimeout(() => stack.classList.remove('scale-[0.98]'), 160);
+        }
+
+        // Cleanly export standalone HTML with current user customizations baked in
+        function copyStandaloneHTML() {
+            const clone = document.documentElement.cloneNode(true);
+
+            const cloneStack = clone.querySelector('#notification-stack');
+            if (cloneStack) {
+                cloneStack.innerHTML = '';
+            }
+
+            const cloneViewer = clone.querySelector('#email-viewer-overlay');
+            if (cloneViewer) {
+                cloneViewer.innerHTML = '';
+                cloneViewer.classList.add('hidden', 'opacity-0', 'translate-y-3');
+            }
+
+            const cloneToast = clone.querySelector('#toast-msg');
+            if (cloneToast) {
+                cloneToast.classList.add('hidden');
+            }
+
+            const scripts = clone.querySelectorAll('script');
+            const inlineScript = scripts[scripts.length - 1];
+            if (inlineScript) {
+                let code = inlineScript.textContent;
+                code = code.replace(
+                    /let notifications = JSON\.parse\(JSON\.stringify\(DEFAULT_NOTIFICATIONS\)\);/,
+                    `let notifications = ${JSON.stringify(notifications, null, 4)};`
+                );
+                code = code.replace(/let cardTheme = '[^']+';/, `let cardTheme = '${cardTheme}';`);
+                code = code.replace(/let deviceMode = '[^']+';/, `let deviceMode = '${deviceMode}';`);
+                code = code.replace(/let currentWallpaperMode = '[^']+';/, `let currentWallpaperMode = '${currentWallpaperMode}';`);
+                inlineScript.textContent = code;
+            }
+
+            const fullHTML = '<!DOCTYPE html>\n' + clone.outerHTML;
+            const temp = document.createElement('textarea');
+            temp.value = fullHTML;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                const toast = document.getElementById('toast-msg');
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 2400);
+            } catch (err) {
+                console.error('Copy failed', err);
+            }
+            document.body.removeChild(temp);
+        }
+
+        // Initial Render & Boot into Full Screen Mode
+        renderNotifications();
+        enterFullScreen(false);
+    </script>
+</body>
+</html>
